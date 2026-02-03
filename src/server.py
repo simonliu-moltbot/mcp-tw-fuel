@@ -1,69 +1,45 @@
+"""
+Taiwan Fuel MCP Server using FastMCP.
+Supports both STDIO and Streamable HTTP transport modes.
+"""
 import sys
 import os
+import argparse
 import asyncio
-import traceback
-import json
 
-# Add current directory to path
+# Add current directory to path so we can import 'logic'
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from mcp.server import Server
-from mcp.server.stdio import stdio_server
-import mcp.types as types
+from fastmcp import FastMCP
+import logic
 
-# Safe import of logic
-try:
-    import logic
-except ImportError:
-    sys.stderr.write("Failed to import logic.py\n")
-    traceback.print_exc(file=sys.stderr)
-    class DummyLogic:
-        def get_fuel_prices(self): return {"error": "Logic module missing"}
-    logic = DummyLogic()
+# Initialize FastMCP
+mcp = FastMCP("mcp-tw-fuel")
 
-app = Server("mcp-tw-fuel")
+@mcp.tool()
+async def get_latest_fuel_prices() -> str:
+    """
+    獲取台灣中油與台塑的最新油品價格。
+    """
+    data = await logic.fetch_fuel_prices()
+    return str(data)
 
-@app.list_tools()
-async def list_tools() -> list[types.Tool]:
-    return [
-        types.Tool(
-            name="get_fuel_prices",
-            description="Get current petrol/diesel prices from CPC Taiwan (台灣中油). Returns 92, 95, 98, Diesel prices and recent adjustment.",
-            inputSchema={
-                "type": "object",
-                "properties": {},
-                "required": []
-            },
-        )
-    ]
+def main():
+    parser = argparse.ArgumentParser(description="Taiwan Fuel MCP Server")
+    parser.add_argument("--mode", choices=["stdio", "http"], default="stdio", help="Transport mode")
+    parser.add_argument("--port", type=int, default=8000, help="HTTP port (only for http mode)")
+    args = parser.parse_args()
 
-@app.call_tool()
-async def call_tool(name: str, arguments: dict) -> list[types.TextContent | types.ImageContent | types.EmbeddedResource]:
-    try:
-        if name == "get_fuel_prices":
-            data = logic.get_fuel_prices()
-            return [types.TextContent(type="text", text=json.dumps(data, ensure_ascii=False, indent=2))]
-        else:
-            raise ValueError(f"Unknown tool: {name}")
-
-    except Exception as e:
-        sys.stderr.write(f"Error executing tool {name}: {e}\n")
-        return [types.TextContent(type="text", text=f"Error: {str(e)}")]
-
-async def main():
-    # Run stdio server
-    async with stdio_server() as (read_stream, write_stream):
-        await app.run(
-            read_stream,
-            write_stream,
-            app.create_initialization_options()
+    if args.mode == "stdio":
+        mcp.run()
+    else:
+        print(f"Starting FastMCP in streamable-http mode on port {args.port}...", file=sys.stderr)
+        mcp.run(
+            transport="streamable-http",
+            host="0.0.0.0",
+            port=args.port,
+            path="/mcp"
         )
 
 if __name__ == "__main__":
-    try:
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        pass
-    except Exception as e:
-        sys.stderr.write(f"Fatal server error: {e}\n")
-        traceback.print_exc(file=sys.stderr)
+    main()

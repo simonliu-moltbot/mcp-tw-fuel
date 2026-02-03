@@ -1,54 +1,44 @@
-# Taiwan Fuel Price MCP Server (mcp-tw-fuel)
+# ⛽ 台灣油價助手 (mcp-tw-fuel)
 
-A Model Context Protocol (MCP) server that provides real-time fuel prices (Petrol/Diesel) from CPC Corporation, Taiwan (台灣中油).
+這是一個基於 **FastMCP** 框架開發的 Model Context Protocol (MCP) 伺服器，支援查詢台灣最新油價資訊。
 
-## 🇹🇼 Features
-- **Real-time Prices**: Fetches current 92, 95, 98 Unleaded, and Diesel prices.
-- **Price Adjustments**: Shows the latest price change (e.g., "Increase 0.3").
-- **Official Data**: Sources directly from CPC's Open Data API.
+## ✨ 特點
+- **雙傳輸模式**：同時支援 `stdio` (本機) 與 `streamable-http` (遠端/Docker) 模式。
+- **即時數據**：同步中油與台塑最新油品價格。
 
-## 🛠 Installation
+---
 
-### 1. Prerequisites
-- Python 3.10+
-- `uv` or `pip`
+## 🚀 傳輸模式 (Transport Modes)
 
-### 2. Setup
+### 1. 本機模式 (STDIO) - 預設
+適合與 Claude Desktop 搭配使用。
 ```bash
-cd projects/mcp-tw-fuel
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+python src/server.py --mode stdio
 ```
 
-## ⚙️ Configuration
+### 2. 遠端模式 (HTTP)
+適合 Docker 部署與遠端存取。
+```bash
+python src/server.py --mode http --port 8000
+```
+- **服務 URL**: `http://localhost:8000/mcp`
 
-### Claude Desktop
-Add this to your `claude_desktop_config.json`:
+---
 
+## 🔌 客戶端配置範例
+
+### Claude Desktop (STDIO)
 ```json
 {
   "mcpServers": {
     "tw-fuel": {
-      "command": "/absolute/path/to/projects/mcp-tw-fuel/.venv/bin/python",
-      "args": [
-        "/absolute/path/to/projects/mcp-tw-fuel/src/server.py"
-      ]
+      "command": "python",
+      "args": ["/絕對路徑/src/server.py", "--mode", "stdio"]
     }
   }
 }
 ```
 
-### Dive (Molt/Clawdbot)
-See the "Dive Configuration" section in the final report.
-
-## 📊 Tools
-
-### `get_fuel_prices`
-Returns a JSON object with:
-- `effective_date`: Date the price became effective.
-- `adjustment`: Recent change description.
-- `prices`: Dictionary of fuel types and prices (NTD/Liter).
-
-## License
-MIT
+### Dive / HTTP 客戶端
+- **Type**: `streamable`
+- **URL**: `http://localhost:8000/mcp`
