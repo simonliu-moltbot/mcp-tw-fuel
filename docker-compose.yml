@@ -1,0 +1,9 @@
+services:
+  mcp-fuel:
+    build: .
+    image: mcp-tw-fuel
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - .env
+    restart: always
